@@ -728,6 +728,24 @@ admin-only `add-organization` verb) and the App/Chat/Cloud launcher live but
 unmerged. A release cut from `main` would have silently regressed both. 0.2.14 is
 the merge, so `main` is once again what runs.
 
+## A wallet carries an address a code proved (IAM v1.34.218)
+
+Every account holds an address a code proved, a wallet's included. IAM refuses
+`POST /v1/iam/web3/verify` for a first-seen wallet, and for a wallet-only account,
+that carries no `email` + `code`, answering 400 with a stable `code`:
+`email_required`, `email_invalid` (malformed or a throwaway domain), `email_code_invalid`.
+`loginWithWalletChain` reads those into `LoginResponse.walletEmail` (`'required' |
+'invalid' | 'code'`), by code and never by prose.
+
+`SocialButtons` then shows `WalletEmailStep` in place of the chain chooser: the person
+gives an address, `client.sendCode` has IAM mail a 6-digit code to it, and the wallet
+signs ONCE MORE carrying `email` and `code` (`WalletLoginContext.email/code`). The
+second signature is not optional: the first attempt spent the challenge, and IAM burns
+a nonce before it checks anything else. The step sends nothing to IAM but what the
+person typed, and IAM does the proving. The wallet stays the sign-in; there is no
+password. `Onboarding.tsx` attaches a wallet to a signed-in account (which holds an
+address already) and is unchanged.
+
 ## One chain-agnostic "Connect Wallet" button — merge EVM + Solana entries (0.2.9)
 
 The login page rendered ONE wallet button PER enabled chain (`SocialButtons`

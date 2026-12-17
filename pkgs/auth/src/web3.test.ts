@@ -444,3 +444,45 @@ test('mobile wallet helpers detect iOS/Android browsers and build MetaMask, Phan
   assert.ok(links[1]!.href.startsWith('https://phantom.app/ul/browse/'))
   assert.ok(links[2]!.href.startsWith('https://go.cb-w.com/dapp?cb_url='))
 })
+
+// Every account holds an address a code proved, a wallet's included. IAM refuses a
+// wallet sign-in without one and says WHY in a stable `code`, which is what the page
+// routes on: the three refusals are told apart from every other error, by code.
+test('IAM\'s three address refusals are flagged by code, and any other refusal is not', async () => {
+  const refuse = (code: string, msg = 'web3: refused') => {
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = input.toString()
+      if (url.includes('/v1/iam/web3/nonce')) {
+        return new Response(JSON.stringify({ status: 'ok', data: CHALLENGE }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ status: 'error', msg, code, data: null }), { status: 400 })
+    }
+    const { sign } = fakeSigner()
+    return loginWithWalletChain(createAuthClient({ org: org(), fetchImpl }), 'evm', {}, fetchImpl, sign)
+  }
+  assert.equal((await refuse('email_required')).walletEmail, 'required')
+  assert.equal((await refuse('email_invalid')).walletEmail, 'invalid')
+  assert.equal((await refuse('email_code_invalid')).walletEmail, 'code')
+  // A prose match is not a code: the wording is not what the page routes on.
+  assert.equal((await refuse('web3_invalid_signature', 'an email address is required')).walletEmail, undefined)
+  assert.equal((await refuse('web3_wallet_already_linked')).walletEmail, undefined)
+})
+
+test('the address and its code ride the verify post only when given', async () => {
+  const { calls, fetchImpl } = capturingFetch()
+  const { sign } = fakeSigner()
+  const client = createAuthClient({ org: org(), fetchImpl })
+
+  await loginWithWalletChain(client, 'evm', {}, fetchImpl, sign)
+  const bare = calls[1]!.body
+  assert.equal('email' in bare, false, 'a sign-in with no address must not send an empty one')
+  assert.equal('code' in bare, false)
+
+  await loginWithWalletChain(client, 'evm', { email: 'ada@example.com', code: '123456' }, fetchImpl, sign)
+  const proven = calls[3]!.body
+  assert.equal(proven.email, 'ada@example.com')
+  assert.equal(proven.code, '123456')
+  // The proof is a fresh one: the nonce is spent by the first attempt, so the retry
+  // asks IAM for another and signs it again.
+  assert.match(calls[2]!.url, /\/v1\/iam\/web3\/nonce/)
+})

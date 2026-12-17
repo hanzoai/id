@@ -6,14 +6,31 @@
  * collected no .tsx and had no document — so the strip could lose a whole sign-in
  * method with both gates green, which is what happened to the wallet.
  */
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import type { Org } from '@hanzo/id-shared'
 import { createAuthClient } from '../client'
 import { SocialButtons } from './SocialButtons'
 
-afterEach(cleanup)
+// The wallet libraries are the browser's, not this test's: the signer the flow lazy-loads
+// answers with a fixed proof, so what is under test is what the page does with IAM's answers.
+vi.mock('@hanzo/id-connect/login', () => ({
+  loginWithWallet: async ({ chain }: { chain: string }) => ({
+    proof: {
+      chain,
+      scheme: 'secp256k1-eip191',
+      address: '0xabc0000000000000000000000000000000000def',
+      message: 'rendered CAIP-122 message',
+      signature: '0xdeadbeef',
+    },
+  }),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function org(): Org {
   return {
@@ -358,4 +375,69 @@ test('on mobile with zero injected wallets and provider_hint=wallet, opens deep-
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: origUa })
     window.history.replaceState({}, '', '/')
   }
+})
+
+// Every account holds an address a code proved, a wallet's included. IAM refuses a wallet
+// sign-in with none (`email_required`), so the page asks for the address, has IAM mail a
+// code to it, and signs the wallet again carrying both: the second post is the first
+// post's proof, fresh, plus `email` and `code`.
+test('a wallet refused for want of an address asks for one, then signs again with it and its code', async () => {
+  const verifies: Record<string, unknown>[] = []
+  const sends: Record<string, string>[] = []
+  const json = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input.toString())
+    if (url.pathname.endsWith('/auth/methods')) return json({ status: 'ok', data: { web3: true, web3Chains: ['evm'] } })
+    if (url.pathname.endsWith('/auth/application')) {
+      return json({ status: 'ok', data: { owner: 'admin', name: 'hanzo-console', id: 'admin/hanzo-console', organization: 'hanzo', providers: [] } })
+    }
+    if (url.pathname === '/v1/iam/web3/nonce') {
+      return json({
+        status: 'ok',
+        data: { domain: 'hanzo.id', uri: 'https://hanzo.id', nonce: `N${verifies.length}`, issuedAt: '2026-01-01T00:00:00.000Z', version: '1' },
+      })
+    }
+    if (url.pathname === '/v1/iam/verification-codes') {
+      sends.push(Object.fromEntries(new URLSearchParams(String(init?.body))))
+      return json({ status: 'ok' })
+    }
+    if (url.pathname === '/v1/iam/web3/verify') {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+      verifies.push(body)
+      return body.email
+        ? json({ status: 'ok', data: 'AUTHCODE' })
+        : json({ status: 'error', code: 'email_required', msg: 'web3: an email address is required', data: null }, 400)
+    }
+    return json({}, 404)
+  }) as unknown as typeof fetch
+
+  // The wallet flow reads the global fetch for its nonce and verify (the client's own
+  // fetch serves the descriptors and the code send), so the double stands in for both.
+  vi.stubGlobal('fetch', fetchImpl)
+  render(<SocialButtons client={createAuthClient({ org: org(), fetchImpl })} postLoginRedirect="https://console.hanzo.ai/auth/callback" />)
+  await settled()
+  document.querySelector<HTMLButtonElement>('[data-wallet-connect="true"]')!.click()
+  await waitFor(() => assert.ok(document.querySelector('[data-chain="evm"]')))
+  document.querySelector<HTMLButtonElement>('[data-chain="evm"]')!.click()
+
+  // The first attempt carried no address and is refused; the page asks for one.
+  await waitFor(() => assert.ok(document.querySelector('[data-wallet-email="address"]'), 'the address step did not appear'))
+  assert.equal(verifies.length, 1)
+  assert.equal('email' in verifies[0]!, false)
+  assert.equal(document.querySelector('[data-chain="evm"]'), null, 'the chooser gives way to the step')
+
+  fireEvent.change(document.querySelector('input[type="email"]')!, { target: { value: 'ada@example.com' } })
+  fireEvent.submit(document.querySelector('[data-wallet-email="address"]')!)
+  await waitFor(() => assert.ok(document.querySelector('[data-wallet-email="code"]')))
+  assert.equal(sends[0]!.dest, 'ada@example.com')
+  assert.equal(sends[0]!.applicationId, 'admin/hanzo-console')
+  assert.equal(verifies.length, 1, 'nothing is signed again until the code is typed')
+
+  fireEvent.change(document.querySelector('input[inputmode="numeric"]')!, { target: { value: '123456' } })
+  fireEvent.submit(document.querySelector('[data-wallet-email="code"]')!)
+  await waitFor(() => assert.equal(verifies.length, 2))
+  assert.equal(verifies[1]!.email, 'ada@example.com')
+  assert.equal(verifies[1]!.code, '123456')
+  assert.equal(verifies[1]!.signature, '0xdeadbeef', 'the second post carries a fresh proof of the wallet')
 })

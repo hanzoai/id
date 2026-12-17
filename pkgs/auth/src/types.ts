@@ -121,6 +121,14 @@ export interface LoginResponse {
    * page offers when this is set. `error` carries IAM's own sentence as well.
    */
   readonly unlinked?: boolean
+  /**
+   * On a wallet flow: IAM refused for want of a proven address, which every account
+   * holds. `'required'` — none was sent, ask for one and the code IAM mails to it;
+   * `'invalid'` — the address cannot hold an account (malformed, or a throwaway
+   * domain); `'code'` — the code is wrong or expired. The wallet proof is spent
+   * either way, so the retry signs again, carrying `email` and `code`.
+   */
+  readonly walletEmail?: 'required' | 'invalid' | 'code'
   readonly error?: string
 }
 
