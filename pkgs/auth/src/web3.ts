@@ -204,6 +204,15 @@ export interface WalletLoginContext {
    * allows registration) or `'login'` (strictly refuses unlinked wallets).
    */
   readonly method?: 'signup' | 'login'
+  /**
+   * The address this wallet registers or confirms, and the one-time code IAM mailed
+   * to it (`client.sendCode`). Every account holds an address a code proved, so a
+   * first-seen wallet creates an account only with both, and a wallet-only account
+   * signs in only once it has supplied them. Without them IAM answers
+   * `email_required` ({@link LoginResponse.walletEmail}).
+   */
+  readonly email?: string
+  readonly code?: string
 }
 
 /**
@@ -284,6 +293,8 @@ export async function loginWithWalletChain(
       message: proof.message,
       signature: proof.signature,
       extra: proof.extra ?? {},
+      // the address the proof registers or confirms, with the code that proves it
+      ...(ctx.email ? { email: ctx.email, code: ctx.code ?? '' } : {}),
     }),
   })
 
@@ -321,6 +332,17 @@ async function fetchNonce(
 }
 
 /**
+ * IAM's stable `code` for each way an address is refused at the wallet door
+ * (hanzoai/iam internal/wallet, `CodeEmail*` and oidc.CodeEmailRequired), read by
+ * code and never by prose.
+ */
+const WALLET_EMAIL_REFUSALS: Record<string, 'required' | 'invalid' | 'code'> = {
+  email_required: 'required',
+  email_invalid: 'invalid',
+  email_code_invalid: 'code',
+}
+
+/**
  * Shape the `/v1/iam/web3/verify` response into a {@link LoginResponse}, mirroring
  * the password flow's `parseLoginResponse`: auth-code flow → a redirect back to
  * the downstream app; bare sign-in → land on onboarding.
@@ -342,7 +364,13 @@ async function parseVerifyResponse(
     // (hanzoai/iam internal/wallet/verify.go, errNoAccount). It is the one
     // refusal a person can do something about, so it is named rather than left
     // as text: the page parks the wallet and offers a sign-in that attaches it.
-    return { error, unlinked: /no account is linked to this wallet/i.test(error), walletAddress: address }
+    const walletEmail = WALLET_EMAIL_REFUSALS[typeof body.code === 'string' ? body.code : '']
+    return {
+      error,
+      unlinked: /no account is linked to this wallet/i.test(error),
+      walletAddress: address,
+      ...(walletEmail ? { walletEmail } : {}),
+    }
   }
   const data = body.data
 

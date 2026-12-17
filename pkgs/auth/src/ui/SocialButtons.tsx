@@ -18,6 +18,7 @@ import {
 import { GitHubIcon, GitLabIcon, GoogleIcon, PhoneIcon, WalletIcon } from './icons'
 import { Alert } from './Alert'
 import { Divider } from './Divider'
+import { WalletEmailStep } from './WalletEmailStep'
 
 /**
  * The column of ways in, in `PROVIDER_ORDER`.
@@ -166,6 +167,10 @@ export function SocialButtons({
   const [resolved, setResolved] = useState<Resolved | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyChain, setBusyChain] = useState<Chain | null>(null)
+  // Every account holds an address a code proved, a wallet's included. IAM refuses a
+  // wallet sign-in that carries none (`res.walletEmail`), and this holds the chain
+  // while the person gives one — the next attempt signs again with it.
+  const [walletEmail, setWalletEmail] = useState<{ chain: Chain; reason: 'required' | 'invalid' | 'code' } | null>(null)
   // The chain-agnostic wallet entry reveals a chooser only when it can't decide
   // for the user (zero or multiple injected wallets); a single injected wallet
   // connects straight without ever showing it.
@@ -324,7 +329,7 @@ export function SocialButtons({
     hop(provider)
   }
 
-  async function startWallet(chain: Chain) {
+  async function startWallet(chain: Chain, proof?: { email: string; code: string }): Promise<string | null> {
     setError(null)
     setBusyChain(chain)
     try {
@@ -337,7 +342,15 @@ export function SocialButtons({
         codeChallenge: sp.get('code_challenge') ?? undefined,
         codeChallengeMethod: (sp.get('code_challenge_method') as 'S256' | 'plain' | null) ?? undefined,
         method: 'signup',
+        ...(proof ?? {}),
       })
+      if (res.walletEmail) {
+        setWalletEmail({ chain, reason: res.walletEmail })
+        // Asking for the address is the next step, not an error; a refusal of what
+        // was just sent is the person's to read, in the step that sent it.
+        return proof ? (res.error ?? null) : null
+      }
+      setWalletEmail(null)
       if (res.unlinked) {
         // A wallet nobody holds is not a dead end. Somebody who already has an
         // account — by email or a provider — would otherwise make a second one to
@@ -364,6 +377,7 @@ export function SocialButtons({
     } finally {
       setBusyChain(null)
     }
+    return null
   }
 
   // The chain-agnostic entry: auto-detect the injected wallet and connect straight
@@ -423,7 +437,16 @@ export function SocialButtons({
                   {busyChain !== null && !walletMenu ? 'Connecting…' : `${verb} with Wallet`}
                 </span>
               </button>
-              {walletMenu ? (
+              {walletEmail ? (
+                <WalletEmailStep
+                  client={client}
+                  reason={walletEmail.reason}
+                  application={async () => (await client.getAppLogin(clientIdOverride))?.id}
+                  onConfirm={(email, code) => startWallet(walletEmail.chain, { email, code })}
+                  onCancel={() => setWalletEmail(null)}
+                />
+              ) : null}
+              {walletMenu && !walletEmail ? (
                 <div
                   className="id-wallet-chains"
                   role="group"
