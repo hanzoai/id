@@ -218,7 +218,7 @@ export function SignupForm(props: SignupFormProps) {
           />
         </label>
         <Alert id={errorId} message={error} />
-        <Submit busy={busy} ready={code.length === 6} label="Create account" busyLabel="Creating account…" />
+        <Submit busy={busy} ready={code.length === 6} label="Create account" busyLabel="Creating account" />
         <button
           type="button"
           className="id-linkbtn"
@@ -258,7 +258,7 @@ export function SignupForm(props: SignupFormProps) {
         describedBy={errorId}
       />
       <Alert id={errorId} message={error} />
-      <Submit busy={busy} label="Create account" busyLabel="Creating account…" />
+      <Submit busy={busy} label="Create account" busyLabel="Creating account" />
     </form>
   )
 }

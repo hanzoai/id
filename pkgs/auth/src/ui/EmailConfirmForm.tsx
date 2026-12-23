@@ -122,7 +122,7 @@ export function EmailConfirmForm(props: EmailConfirmFormProps) {
             />
           </label>
           <Alert id={errorId} message={error} />
-          <Submit busy={busy} ready={address.trim() !== ''} label="Send code" busyLabel="Sending…" />
+          <Submit busy={busy} ready={address.trim() !== ''} label="Send code" busyLabel="Sending" />
           {/* Back to the code already sent, so choosing a different address by
               mistake strands nobody. */}
           {challenge.email ? (
@@ -166,7 +166,7 @@ export function EmailConfirmForm(props: EmailConfirmFormProps) {
           />
         </label>
         <Alert id={errorId} message={error} />
-        <Submit busy={busy} ready={code.length === 6} label="Confirm" busyLabel="Confirming…" />
+        <Submit busy={busy} ready={code.length === 6} label="Confirm" busyLabel="Confirming" />
         <button
           type="button"
           className="id-linkbtn"

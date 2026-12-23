@@ -296,6 +296,34 @@ export interface AuthClientOptions {
   readonly fetchImpl?: typeof fetch
 }
 
+const READ_TIMEOUT_MS = 6_000
+const DEVICE_TIMEOUT_MS = 10_000
+
+async function fetchBounded(
+  fetcher: typeof fetch,
+  input: string,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+): Promise<Response> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return fetcher(input, init)
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl?.abort()
+      reject(new Error('Request timed out'))
+    }, timeoutMs)
+  })
+  try {
+    return await Promise.race([
+      fetcher(input, ctrl ? { ...init, signal: ctrl.signal } : init),
+      timeoutPromise,
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 export function createAuthClient(opts: AuthClientOptions): AuthClient {
   const org = opts.org
   const f = opts.fetchImpl ?? fetch
@@ -416,12 +444,17 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     const url = new URL('/v1/iam/oauth/device/info', org.iamUrl)
     let res: Response
     try {
-      res = await f(url.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ userCode: code }),
-      })
+      res = await fetchBounded(
+        f,
+        url.toString(),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ userCode: code }),
+        },
+        DEVICE_TIMEOUT_MS,
+      )
     } catch (e) {
       return { ok: false, error: String(e) }
     }
@@ -616,7 +649,12 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   async function accounts(): Promise<BrowserAccount[]> {
     const url = new URL('/v1/iam/accounts', org.iamUrl)
     try {
-      const res = await f(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'include' })
+      const res = await fetchBounded(
+        f,
+        url.toString(),
+        { headers: { Accept: 'application/json' }, credentials: 'include' },
+        READ_TIMEOUT_MS,
+      )
       const body = (await res.json().catch(() => null)) as { status?: unknown; data?: unknown } | null
       return res.ok && body?.status === 'ok' && Array.isArray(body.data) ? (body.data as BrowserAccount[]) : []
     } catch {
@@ -727,7 +765,12 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     url.searchParams.set('state', 'app-login')
     let body: Record<string, unknown>
     try {
-      const res = await f(url.toString(), { headers: { Accept: 'application/json' } })
+      const res = await fetchBounded(
+        f,
+        url.toString(),
+        { headers: { Accept: 'application/json' } },
+        READ_TIMEOUT_MS,
+      )
       if (!res.ok) return null
       body = (await res.json()) as Record<string, unknown>
     } catch {
@@ -746,7 +789,12 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     const url = new URL('/v1/iam/account', org.iamUrl)
     let res: Response
     try {
-      res = await f(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'include' })
+      res = await fetchBounded(
+        f,
+        url.toString(),
+        { headers: { Accept: 'application/json' }, credentials: 'include' },
+        READ_TIMEOUT_MS,
+      )
     } catch (e) {
       throw new Error(`Could not reach ${org.iamUrl} to read your session: ${message(e)}`)
     }

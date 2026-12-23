@@ -207,7 +207,12 @@ export function DeviceApproval({ client, brand }: { client: AuthClient; brand: B
   if (phase.s === 'checking') {
     return (
       <Shell brand={brand} org={client.org}>
-        <div className="id-spinner" style={{ borderTopColor: brand.accentColor ?? '#fff' }} />
+        <div
+          className="id-spinner"
+          role="status"
+          aria-label="Checking session"
+          style={{ borderTopColor: brand.accentColor ?? '#fff' }}
+        />
       </Shell>
     )
   }
@@ -345,7 +350,16 @@ export function DeviceApproval({ client, brand }: { client: AuthClient; brand: B
           disabled={busy || !named}
           onClick={approve}
         >
-          {busy ? 'Approving…' : consent ? 'Approve & grant access' : 'Approve'}
+          {busy ? (
+            <span className="id-busy-label">
+              <span className="id-spinner-inline" aria-hidden="true" />
+              <span>Approving</span>
+            </span>
+          ) : consent ? (
+            'Approve & grant access'
+          ) : (
+            'Approve'
+          )}
         </button>
       </div>
     </Shell>
