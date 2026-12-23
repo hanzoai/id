@@ -66,13 +66,21 @@ function stale(message: string): boolean {
   return /state mismatch|no stored transaction|missing code/i.test(message)
 }
 
+const CALLBACK_TIMEOUT_MS = 15_000
+
 export function Callback({ org, brand }: { org: Org; brand: Brand }) {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
+    let alive = true
     const iam = createIam(org)
-    iam
-      .handleCallback(window.location.href)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Sign-in timed out. Please try again.')), CALLBACK_TIMEOUT_MS)
+    })
+    Promise.race([iam.handleCallback(window.location.href), timeout])
       .then(async (tok) => {
+        if (timer) clearTimeout(timer)
+        if (!alive) return
         sessionStorage.removeItem(restartedKey)
         // A wallet refused before this sign-in for having no account attaches to
         // the account that just signed in through a provider.
@@ -94,7 +102,9 @@ export function Callback({ org, brand }: { org: Org; brand: Brand }) {
         window.location.replace(back ? (returnFrom(`?return=${encodeURIComponent(back)}`, window.location.origin) ?? '/onboarding') : '/onboarding')
       })
       .catch((e) => {
-        const message = String(e)
+        if (timer) clearTimeout(timer)
+        if (!alive) return
+        const message = e instanceof Error ? e.message : String(e)
         if (stale(message) && !sessionStorage.getItem(restartedKey)) {
           sessionStorage.setItem(restartedKey, '1')
           window.location.replace('/login')
@@ -102,12 +112,23 @@ export function Callback({ org, brand }: { org: Org; brand: Brand }) {
         }
         setError(message)
       })
+    return () => {
+      alive = false
+      if (timer) clearTimeout(timer)
+    }
   }, [org])
 
   return (
     <div className="id-page id-callback">
       <main>
-        {error ? <p role="alert" className="id-error">{error}</p> : <p>Completing sign-in…</p>}
+        {error ? (
+          <p role="alert" className="id-error">{error}</p>
+        ) : (
+          <div className="id-loading-state" role="status" aria-label="Completing sign-in">
+            <div className="id-spinner" aria-hidden="true" />
+            <p>Completing sign-in</p>
+          </div>
+        )}
       </main>
       <BrandFooter brand={brand} org={org} />
     </div>

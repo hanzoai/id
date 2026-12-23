@@ -64,14 +64,30 @@ export async function offeredWalletChains(
 ): Promise<Chain[]> {
   const url = new URL('/v1/iam/auth/methods', org.iamUrl)
   url.searchParams.set('clientId', clientId)
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl?.abort()
+      reject(new Error('Request timed out'))
+    }, 6_000)
+  })
   try {
-    const res = await fetchImpl(url.toString(), { headers: { Accept: 'application/json' } })
+    const res = await Promise.race([
+      fetchImpl(url.toString(), {
+        headers: { Accept: 'application/json' },
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      }),
+      timeoutPromise,
+    ])
     const body = (await res.json()) as Record<string, unknown>
     const data = (typeof body.data === 'object' && body.data ? body.data : {}) as Record<string, unknown>
     if (body.status !== 'ok' || !Array.isArray(data.web3Chains)) return []
     return CHAINS.filter((c) => (data.web3Chains as unknown[]).includes(c))
   } catch {
     return []
+  } finally {
+    if (timer) clearTimeout(timer)
   }
 }
 

@@ -50,7 +50,7 @@ export function OTPForm(props: OTPFormProps) {
         />
       </label>
       {props.channel === 'sms' ? <SmsConsentNotice brand={props.brand} org={props.org} /> : null}
-      <Submit busy={busy} label="Verify" busyLabel="Verifying…" ready={code.length === length} />
+      <Submit busy={busy} label="Verify" busyLabel="Verifying" ready={code.length === length} />
     </form>
   )
 }

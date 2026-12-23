@@ -27,9 +27,17 @@ export interface SubmitProps {
 }
 
 export function Submit({ busy, label, busyLabel, ready = true }: SubmitProps) {
+  const cleanBusy = busyLabel.replace(/(?:…|\.\.\.)+$/, '')
   return (
     <button type="submit" className="id-btn" aria-disabled={busy || !ready}>
-      {busy ? busyLabel : label}
+      {busy ? (
+        <span className="id-busy-label">
+          <span className="id-spinner-inline" aria-hidden="true" />
+          <span>{cleanBusy}</span>
+        </span>
+      ) : (
+        label
+      )}
     </button>
   )
 }

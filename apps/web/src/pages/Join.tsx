@@ -188,7 +188,7 @@ export function Join({ client, brand, org }: { client: AuthClient; brand: Brand;
               />
             </label>
             <Alert id={errorId} message={error} />
-            <Submit busy={busy} ready={emailCode.length === 6} label={`Join ${owner}`} busyLabel="Joining…" />
+            <Submit busy={busy} ready={emailCode.length === 6} label={`Join ${owner}`} busyLabel="Joining" />
             <button type="button" className="id-linkbtn" onClick={() => void join(false)}>
               Send a new code
             </button>
@@ -200,7 +200,7 @@ export function Join({ client, brand, org }: { client: AuthClient; brand: Brand;
               {seen.account.email ? ` · ${seen.account.email}` : ''}.
             </p>
             <Alert id={errorId} message={error} />
-            <Submit busy={busy} label={`Join ${owner}`} busyLabel="Joining…" />
+            <Submit busy={busy} label={`Join ${owner}`} busyLabel="Joining" />
           </form>
         )}
         <p className="id-footer-links">

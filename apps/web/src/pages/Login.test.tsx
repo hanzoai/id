@@ -548,3 +548,26 @@ test('an application request leaves this site’s return in place; a bare sign-i
   await mount([])
   assert.equal(sessionStorage.getItem('hanzo_id_return'), null, 'a bare sign-in with no return clears a stale one')
 })
+
+test('loading states render an accessible spinner loader without ellipsis', async () => {
+  land({ prompt: 'select_account' })
+  const pendingAccounts = new Promise<Response>(() => {})
+  const slowFetch = ((input: RequestInfo | URL) => {
+    if (new URL(input.toString()).pathname === '/v1/iam/accounts') return pendingAccounts
+    return Promise.resolve(new Response(JSON.stringify({ status: 'ok', data: {} }), { status: 200 }))
+  }) as unknown as typeof fetch
+
+  render(<Login client={createAuthClient({ org: ORG, fetchImpl: slowFetch })} brand={BRAND} />)
+  assert.ok(document.querySelector('[role="status"] .id-spinner'), 'chooser loading state renders .id-spinner')
+  assert.equal(document.body.textContent?.includes('…'), false, 'no trailing ellipsis on loading copy')
+  assert.ok(document.body.textContent?.includes('Finding your accounts'))
+
+  cleanup()
+  land({ provider_hint: 'provider-github' })
+  const pendingApp = new Promise<Response>(() => {})
+  const slowAppFetch = (() => pendingApp) as unknown as typeof fetch
+  render(<Login client={createAuthClient({ org: ORG, fetchImpl: slowAppFetch })} brand={BRAND} />)
+  assert.ok(document.querySelector('[role="status"] .id-spinner'), 'federate wait state renders .id-spinner')
+  assert.equal(document.body.textContent?.includes('…'), false, 'no trailing ellipsis on Signing you in')
+  assert.ok(document.body.textContent?.includes('Signing you in'))
+})

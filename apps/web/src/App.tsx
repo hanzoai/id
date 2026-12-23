@@ -85,7 +85,15 @@ export function App() {
   const client = useMemo(() => (org ? createAuthClient({ org }) : null), [org])
 
   if (error) return <div className="id-error">{error}</div>
-  if (!org || !brand || !client) return <div>Loading…</div>
+  if (!org || !brand || !client) {
+    return (
+      <div className="id-page" role="status" aria-label="Loading">
+        <main>
+          <div className="id-spinner" aria-hidden="true" />
+        </main>
+      </div>
+    )
+  }
 
   // The cookie choice, on a host whose brand publishes a policy to read first.
   const privacy = policy(brand, org)
