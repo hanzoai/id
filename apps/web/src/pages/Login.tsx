@@ -201,7 +201,7 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
     return (
       <div className="id-page id-login">
         <main aria-busy="true">
-          <p>Signing you in…</p>
+          <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Signing you in</p></div>
         </main>
         <BrandFooter brand={brand} org={client.org} />
       </div>
@@ -215,7 +215,7 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
     return (
       <div className="id-page id-login">
         <main aria-busy="true">
-          <p>Signing you in…</p>
+          <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Signing you in</p></div>
           <SocialButtons
             client={client}
             clientIdOverride={clientIdOverride}
@@ -238,7 +238,7 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
         <main aria-busy={accounts === null || undefined}>
           <h1>Choose an account</h1>
           {accounts === null ? (
-            <p>Finding your accounts…</p>
+            <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Finding your accounts</p></div>
           ) : (
             <div className="id-social">
               {accounts.map((a) => (

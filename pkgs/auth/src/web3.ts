@@ -65,7 +65,7 @@ export async function offeredWalletChains(
   const url = new URL('/v1/iam/auth/methods', org.iamUrl)
   url.searchParams.set('clientId', clientId)
   try {
-    const res = await fetchImpl(url.toString(), { headers: { Accept: 'application/json' } })
+    const res = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(8_000), headers: { Accept: 'application/json' } })
     const body = (await res.json()) as Record<string, unknown>
     const data = (typeof body.data === 'object' && body.data ? body.data : {}) as Record<string, unknown>
     if (body.status !== 'ok' || !Array.isArray(data.web3Chains)) return []
