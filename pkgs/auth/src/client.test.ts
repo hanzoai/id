@@ -956,3 +956,17 @@ test('switchAccount PUTs the subject with the cookie and reads IAM’s answer', 
   })
   assert.equal(await createAuthClient({ org: org(), fetchImpl: answer(false) }).switchAccount('sub-carol'), false)
 })
+
+test('sign-in discovery supplies abort signals and falls back on timeout', async () => {
+  const signals: unknown[] = []
+  const fetchImpl: typeof fetch = async (_, init) => {
+    signals.push(init?.signal)
+    throw new DOMException('Timed out', 'TimeoutError')
+  }
+  const client = createAuthClient({ org: org(), fetchImpl })
+  assert.deepEqual(await client.accounts(), [])
+  assert.equal(await client.getAppLogin(), null)
+  assert.deepEqual(await client.walletChains(), [])
+  assert.equal(signals.length, 3)
+  for (const signal of signals) assert.ok(signal instanceof AbortSignal)
+})

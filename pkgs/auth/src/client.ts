@@ -306,7 +306,9 @@ async function fetchBounded(
   timeoutMs: number,
 ): Promise<Response> {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return fetcher(input, init)
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  // A fetch settles on headers. The native deadline covers body reads as well.
+  const deadline = typeof AbortSignal !== 'undefined' && AbortSignal.timeout?.(timeoutMs)
+  const ctrl = !deadline && typeof AbortController !== 'undefined' ? new AbortController() : null
   let timer: ReturnType<typeof setTimeout> | null = null
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -316,7 +318,7 @@ async function fetchBounded(
   })
   try {
     return await Promise.race([
-      fetcher(input, ctrl ? { ...init, signal: ctrl.signal } : init),
+      fetcher(input, { ...init, signal: deadline || ctrl?.signal }),
       timeoutPromise,
     ])
   } finally {
