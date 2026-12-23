@@ -98,7 +98,7 @@ export function WalletEmailStep({ client, application, reason, onConfirm, onCanc
           />
         </label>
         <Alert id={errorId} message={error} />
-        <Submit busy={busy} ready={code.length === 6} label="Confirm and continue" busyLabel="Signing in…" />
+        <Submit busy={busy} ready={code.length === 6} label="Confirm and continue" busyLabel="Signing in" />
         <button
           type="button"
           className="id-linkbtn"
@@ -134,7 +134,7 @@ export function WalletEmailStep({ client, application, reason, onConfirm, onCanc
         />
       </label>
       <Alert id={errorId} message={error} />
-      <Submit busy={busy} ready={email.includes('@')} label="Send code" busyLabel="Sending…" />
+      <Submit busy={busy} ready={email.includes('@')} label="Send code" busyLabel="Sending" />
       <button type="button" className="id-linkbtn" onClick={onCancel}>
         Cancel
       </button>

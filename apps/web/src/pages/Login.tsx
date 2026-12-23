@@ -113,9 +113,12 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
   const [signupOpen, setSignupOpen] = useState(false)
   useEffect(() => {
     let live = true
-    void client.getAppLogin(clientIdOverride, redirectUri).then((app) => {
-      if (live) setSignupOpen(app?.enableSignUp === true)
-    })
+    void client
+      .getAppLogin(clientIdOverride, redirectUri)
+      .then((app) => {
+        if (live) setSignupOpen(app?.enableSignUp === true)
+      })
+      .catch(() => {})
     return () => {
       live = false
     }
@@ -125,11 +128,14 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
   useEffect(() => {
     if (phase !== 'choose') return
     let live = true
-    void client.accounts().then((list) => {
-      if (!live) return
-      if (list.length > 0) setAccounts(list)
-      else setPhase('form')
-    })
+    void client
+      .accounts()
+      .catch(() => [])
+      .then((list) => {
+        if (!live) return
+        if (list.length > 0) setAccounts(list)
+        else setPhase('form')
+      })
     return () => {
       live = false
     }
@@ -201,7 +207,10 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
     return (
       <div className="id-page id-login">
         <main aria-busy="true">
-          <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Signing you in</p></div>
+          <div className="id-loading-state" role="status" aria-label="Signing you in">
+            <div className="id-spinner" aria-hidden="true" />
+            <p>Signing you in</p>
+          </div>
         </main>
         <BrandFooter brand={brand} org={client.org} />
       </div>
@@ -215,7 +224,10 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
     return (
       <div className="id-page id-login">
         <main aria-busy="true">
-          <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Signing you in</p></div>
+          <div className="id-loading-state" role="status" aria-label="Signing you in">
+            <div className="id-spinner" aria-hidden="true" />
+            <p>Signing you in</p>
+          </div>
           <SocialButtons
             client={client}
             clientIdOverride={clientIdOverride}
@@ -238,7 +250,10 @@ export function Login({ client, brand }: { client: AuthClient; brand: Brand }) {
         <main aria-busy={accounts === null || undefined}>
           <h1>Choose an account</h1>
           {accounts === null ? (
-            <div role="status"><div className="id-spinner" aria-hidden="true" /><p>Finding your accounts</p></div>
+            <div className="id-loading-state" role="status" aria-label="Finding your accounts">
+              <div className="id-spinner" aria-hidden="true" />
+              <p>Finding your accounts</p>
+            </div>
           ) : (
             <div className="id-social">
               {accounts.map((a) => (

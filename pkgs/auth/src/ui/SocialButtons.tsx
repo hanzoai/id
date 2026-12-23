@@ -426,16 +426,17 @@ export function SocialButtons({
                 disabled={busyChain !== null}
                 onClick={onConnectWallet}
               >
-                <WalletIcon />
-                {/* "{verb} with Wallet", not "Connect Wallet": every other entry
-                    in this strip reads "Continue with X", and one row breaking
-                    the pattern reads as a different KIND of action rather than
-                    the same action with a different credential. It follows the
-                    strip's verb, so the signup surface says "Sign up with
-                    Wallet" exactly as it does for Google. */}
-                <span>
-                  {busyChain !== null && !walletMenu ? 'Connecting…' : `${verb} with Wallet`}
-                </span>
+                {busyChain !== null && !walletMenu ? (
+                  <span className="id-busy-label">
+                    <span className="id-spinner-inline" aria-hidden="true" />
+                    <span>Connecting</span>
+                  </span>
+                ) : (
+                  <>
+                    <WalletIcon />
+                    <span>{`${verb} with Wallet`}</span>
+                  </>
+                )}
               </button>
               {walletEmail ? (
                 <WalletEmailStep
@@ -476,8 +477,17 @@ export function SocialButtons({
                       disabled={busyChain !== null}
                       onClick={() => startWallet(chain)}
                     >
-                      <WalletIcon />
-                      <span>{busyChain === chain ? 'Connecting…' : WALLET_CHAIN_LABELS[chain]}</span>
+                      {busyChain === chain ? (
+                        <span className="id-busy-label">
+                          <span className="id-spinner-inline" aria-hidden="true" />
+                          <span>Connecting</span>
+                        </span>
+                      ) : (
+                        <>
+                          <WalletIcon />
+                          <span>{WALLET_CHAIN_LABELS[chain]}</span>
+                        </>
+                      )}
                     </button>
                   ))}
                 </div>

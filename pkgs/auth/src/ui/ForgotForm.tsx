@@ -131,7 +131,7 @@ export function ForgotForm(props: ForgotFormProps) {
         </label>
         <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" minLength={8} />
         <Alert id={errorId} message={error} />
-        <Submit busy={busy} ready={code.length === 6} label="Set new password" busyLabel="Setting…" />
+        <Submit busy={busy} ready={code.length === 6} label="Set new password" busyLabel="Setting" />
       </form>
     )
   }
@@ -152,7 +152,7 @@ export function ForgotForm(props: ForgotFormProps) {
         />
       </label>
       <Alert id={errorId} message={error} />
-      <Submit busy={busy} label="Send code" busyLabel="Sending…" />
+      <Submit busy={busy} label="Send code" busyLabel="Sending" />
     </form>
   )
 }

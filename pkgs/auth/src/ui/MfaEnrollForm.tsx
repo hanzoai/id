@@ -123,7 +123,10 @@ export function MfaEnrollForm({ client, onComplete }: MfaEnrollFormProps) {
     return (
       <div className="id-mfa-enroll">
         <h2>Two-factor setup</h2>
-        <p className="lede">Preparing your authenticator…</p>
+        <div className="id-loading-state" role="status" aria-label="Preparing your authenticator">
+          <div className="id-spinner" aria-hidden="true" />
+          <p className="lede">Preparing your authenticator</p>
+        </div>
       </div>
     )
   }

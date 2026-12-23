@@ -669,8 +669,39 @@ select.id-input option {
   border-radius: var(--radius-full);
   animation: id-spin 700ms linear infinite;
 }
-@media (prefers-reduced-motion: reduce) { .id-spinner { animation: none; } }
+.id-spinner-inline {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-top-color: currentColor;
+  border-radius: var(--radius-full);
+  animation: id-spin 700ms linear infinite;
+}
+.id-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  text-align: center;
+}
+.id-loading-state p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.id-busy-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 @keyframes id-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .id-spinner,
+  .id-spinner-inline { animation: none; }
+}
 
 /* ── Device-authorization approval ─────────────────────────────────── */
 
